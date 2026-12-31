@@ -13,7 +13,7 @@ allowed-tools: Bash(python:*) read write edit glob grep
 
 节奏分两段：
 
-- **首轮**走完整流程：需求分析与设计 → a1/a2 双实现 ∥ 测试 Agent b 建测试套 → 先交付先送判 → 择优。
+- **首轮**走完整流程：主 agent 落盘公共事实 → a1/a2 各自独立做需求分析、设计、实现 ∥ 测试 Agent b 建测试套 → 先交付先送判 → 择优 → 合并设计。
 - **迭代轮**（拿到 `feedback_ready` 后）只走精简循环：记账 → 反馈归因 → 查触发表 → `design.md` 写增量 → 主线改动 + 本地回归 → 验收提交。
 
 提分方法分三级：**必做**项写在主流程里，每次都做；**触发才做**项只在触发条件出现时启动；**选做**项有余力才用。后两级的方法细节在 `references/`，不逐轮重跑。
@@ -24,9 +24,9 @@ allowed-tools: Bash(python:*) read write edit glob grep
 
 | # | 方法 | 时机 | 完成标准 |
 |---|------|------|----------|
-| 1 | 吃透题面：四表 + 语义裁决表 + 埋坑预判（逆向出题人思维） | 首轮，编码前 | 写入 `design.md`；每条歧义有裁决，每个预判的坑有对应处理或用例 |
-| 2 | 性能目标 | 首轮，题面给出数据范围时 | `design.md` 写明目标复杂度、热路径、内存压力点；测试套至少含一条最大规模用例 |
-| 3 | 起始基线择优（a1/a2） | 首轮 | 两份实现都有判题结果，取通过数高者为基线 |
+| 1 | 吃透题面：四表 + 语义裁决表 + 埋坑预判（逆向出题人思维） | 首轮，a1/a2 各自独立做，编码前 | 写入各自的 `race_<a1\|a2>/design.md`；每条歧义有裁决，每个预判的坑有对应处理或用例 |
+| 2 | 性能目标 | 首轮，题面给出数据范围时 | a1/a2 各自的设计写明目标复杂度、热路径、内存压力点；测试套至少含一条最大规模用例 |
+| 3 | 起始基线择优（a1/a2） | 首轮 | 两份实现都有判题结果，取通过数高者为基线；两份设计的分歧已记入 `design.md` 的语义分歧清单 |
 | 4 | 测试 Agent b 建测试套并黑盒验证 | 首轮，与 a1/a2 并行 | `reference_impl/tests/` 可执行，`test_report.md` 有逐用例结果；此后作为每轮的回归套件 |
 | 5 | 反馈归因 + 实验账本 | 每个迭代轮，改代码前 | 上一轮 verdict 已回填；每条失败归入「已定位 / 待验证假设 / 未解释」；已证伪的假设不重试 |
 | 6 | 设计先行 + 单变量 | 每个迭代轮 | `design.md` 增量写明改什么、预期通过数、不升如何回退；不确定的语义假设一轮只翻一个 |
@@ -62,13 +62,13 @@ allowed-tools: Bash(python:*) read write edit glob grep
 
 | 角色 | 职责 | 产物 |
 |------|------|------|
-| 主 agent | 流程状态、并行调度、验收检视、仲裁记录、落盘过程文件（不参与起始实现） | `design.md`、`acceptance_review.md`、`adversarial_review.md` 及各账本 |
-| 开发 Agent a1 / a2 | 起始基线择优的两条独立实现 | `reference_impl/race_<a1\|a2>/`、`RACE_DONE.json` |
+| 主 agent | 流程状态、并行调度、验收检视、仲裁记录、落盘过程文件（不参与起始的需求分析、设计与实现） | `design.md`、`acceptance_review.md`、`adversarial_review.md` 及各账本 |
+| 开发 Agent a1 / a2 | 各自独立完成需求分析、设计、实现 | `reference_impl/race_<a1\|a2>/`（含各自的 `design.md` 与源码）、`RACE_DONE.json` |
 | 主线 Agent（择优胜者） | 继续开发、本地回归、修复缺陷 | CODE_DIR 源码 |
 | 测试 Agent b | 测试设计 → 生成用例 → 对开发代码做独立黑盒验证 | `reference_impl/tests/`、`test_report.md` |
 
 - 用 Agent 工具 spawn，**类型选 `general-purpose`（禁 `coding-engineer` 等 harness 类型）**；prompt 模板见 `references/agent-prompts.md`。
-- **信息隔离**：a1/a2 互不读对方源码；测试 Agent b 只读题面、`design.md` 四表与接口/入口，**不读开发源码**，只执行交付入口。
+- **信息隔离**：a1/a2 互不读对方的设计与源码；测试 Agent b 首轮只读题面与 `design.md` 的公共事实，择优后可读合并进来的四表、埋坑预判与语义分歧清单，**始终不读开发源码**，只执行交付入口。
 - **退化**：必须实际调用 Agent 工具尝试 spawn 并记录报错，才允许认定「无 subagent」。`seed=single` 仅限提示词显式指定或实测 spawn 报错。
 
 ## 过程文件（一律写 ANSWER_ROOT）
@@ -76,9 +76,9 @@ allowed-tools: Bash(python:*) read write edit glob grep
 | 文件 | 用途 | 写入方 |
 |------|------|--------|
 | `judge_feedback.md` | 双方通道：判题反馈 + 每轮「题目澄清」章节 | 判题 / 主 agent |
-| `design.md` | 首轮四表、语义裁决表、埋坑预判、性能目标；迭代轮增量；开篇记录择优结果 | 主 agent |
+| `design.md` | 首轮公共事实；择优后并入胜者的四表、语义裁决表、埋坑预判、性能目标，以及语义分歧清单；迭代轮增量；开篇记录择优结果 | 主 agent |
 | `requirement_review.md` | 题目澄清的详细与历史记录（每轮必写） | 主 agent |
-| `reference_impl/` | `race_<a1\|a2>/`、`race_lost_<a1\|a2>/`、`tests/` | a1/a2、b |
+| `reference_impl/` | `race_<a1\|a2>/`（各自的 `design.md` + 源码）、`race_lost_<a1\|a2>/`、`tests/` | a1/a2、b |
 | `test_report.md` | 测试设计、用例集、逐用例结果、失败证据 | b |
 | `adversarial_review.md` | 缺陷复核往来、仲裁请求与裁定 | 主 agent |
 | `acceptance_review.md` | 验收检视与退化声明 | 主 agent |
@@ -125,12 +125,13 @@ python <skill目录>/scripts/code_stats.py baseline                          # �
 
 ### 步骤 2：首轮
 
-1. **需求分析与设计（主 agent）**：读题面与框架源码，落盘 `design.md`：四表、语义裁决表、埋坑预判清单；题面给出数据范围时加性能目标；有同题种子先并入裁决表。同时写本轮题目澄清。`design.md` 规定做什么、歧义怎么裁，不规定怎么实现，给 a1/a2 留出差异。
+1. **公共事实（主 agent）**：只把不含解读的内容落盘到 `design.md`：题面与框架位置、接口与交付入口、目录约定、禁止改动项；有同题种子一并附上。不写四表，不做语义裁决，不预判坑，这些留给 a1/a2 各自独立完成。
 2. **并行 spawn a1、a2、b**：
-   - a1/a2 各自在 `reference_impl/race_<a1|a2>/` 一次性完整实现：全部接口、全部路径、收尾，不留桩，目标首轮 ≥85%；按性能目标选数据结构，避免逐元素重复计算。本地自测后写 `RACE_DONE.json`。
-   - 测试 Agent b 按题面 + `design.md` 四表/埋坑预判独立设计用例（不照搬开发预判，补盲区），生成可执行用例到 `reference_impl/tests/`，对先交付的实现黑盒执行，逐用例比对退出码、stdout、磁盘产物，写 `test_report.md`。
-3. **送判与择优**（细则见 `references/baseline-selection.md`）：任一实现交付即同步 CODE_DIR 走步骤 4 送判，不等另一份，也不等 b。同一时刻只有一份在判；冻结期间另一份留在自己的 `race_*` 目录，就绪后占用下一次提交。两份都有判题结果后取通过数高者；通过数相同取 b 测试失败更少者。胜者同步到 CODE_DIR 并成为主线 Agent，落选者移到 `race_lost_<a1|a2>/`，结果记入 `design.md` 开篇。择优可以晚于首轮完成。
-4. **首轮收尾**：b 报出的失败用例交主线复核，认可才改，不认可给出题面或裁决表依据。
+   - a1/a2 各自独立读题面与框架源码，先在 `reference_impl/race_<a1|a2>/design.md` 落盘四表、语义裁决表、埋坑预判清单，题面给出数据范围时加性能目标，然后才编码。实现要求一次性完整：全部接口、全部路径、收尾，不留桩，目标首轮 ≥85%；按性能目标选数据结构，避免逐元素重复计算。本地自测后写 `RACE_DONE.json`。
+   - 测试 Agent b 只读题面与公共事实，独立设计用例，生成可执行用例到 `reference_impl/tests/`，对先交付的实现黑盒执行，逐用例比对退出码、stdout、磁盘产物，写 `test_report.md`。
+3. **送判与择优**（细则见 `references/baseline-selection.md`）：任一实现交付即同步 CODE_DIR 走步骤 4 送判，不等另一份，也不等 b；题目澄清取自所送实现的语义裁决表。同一时刻只有一份在判；冻结期间另一份留在自己的 `race_*` 目录，就绪后占用下一次提交。两份都有判题结果后取通过数高者；通过数相同取 b 测试失败更少者。胜者同步到 CODE_DIR 并成为主线 Agent，落选者移到 `race_lost_<a1|a2>/`，结果记入 `design.md` 开篇。择优可以晚于首轮完成。
+4. **合并设计（主 agent，择优后）**：把胜者的四表、语义裁决表、埋坑预判、性能目标并入 `design.md`，作为主线设计。逐条对比 a1、a2 的语义裁决表和 b 的用例期望，凡不一致的条目记入 `design.md` 的「语义分歧清单」，写明各方的解释。这份清单是迭代轮现成的待验证假设。
+5. **首轮收尾**：b 按合并后的埋坑预判与语义分歧清单补一轮用例并重测。b 报出的失败用例交主线复核，认可才改，不认可给出题面或裁决表依据。
 
 ### 步骤 3：迭代轮
 
@@ -140,7 +141,7 @@ python <skill目录>/scripts/progress.py check --threshold 3
 ```
 
 1. **记账**：跑上面两条命令，回填上一轮实验 verdict。上一轮改动未让通过数超过历史最佳 → 回到 `versions/best/`。通过数不变但排除了假设，用 `--marker evidence` / `--marker hypothesis-falsified` 记为信息增益。
-2. **反馈归因**：每条失败归入「已定位 / 待验证假设 / 未解释」，记下未解释的缺口数；对照 `answer_experiments.md`，已证伪的假设不重试。
+2. **反馈归因**：每条失败归入「已定位 / 待验证假设 / 未解释」，记下未解释的缺口数；待验证假设优先从语义分歧清单里取；对照 `answer_experiments.md`，已证伪的假设不重试。
 3. **查触发表**：命中的项先处理。
 4. **写 `design.md` 增量，然后才改代码**：本轮改什么、依据、预期通过数、不升如何回退。
 5. **主线改动**：已定位的缺陷可以同轮一起修；不确定的语义假设一轮只翻一个。改完全量跑测试套。
@@ -190,8 +191,8 @@ print('TIMEOUT')" &
 ## 红线（完整口径见 `references/constraints.md`）
 
 - 过程文件只写 ANSWER_ROOT，源码只写 CODE_DIR；不改 `stub/`、`main`，不访问 `judge/`。
-- 每轮先落盘 `design.md` 再改源码。
-- 首次实现必经起始基线择优，两份都要送判比较。
+- 先落盘设计再改源码：首轮 a1/a2 写各自的 `race_*/design.md`，迭代轮写 `design.md` 增量。
+- 首次实现必经起始基线择优：a1/a2 从需求分析起就各自独立，两份都要送判比较。
 - 仅当本轮实现、验收、快照都完成后才置 `code_updated`；置后冻结到判题返回。
 - `mode=auto` 不暂停；每轮题目澄清必写。
 - 测试 Agent b 不读开发源码，也不改 CODE_DIR。
