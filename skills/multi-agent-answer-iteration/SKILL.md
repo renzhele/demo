@@ -41,11 +41,11 @@ allowed-tools: Bash(python:*) read write edit glob grep
 
 | 触发条件 | 动作 | 方法 |
 |----------|------|------|
-| 通过数低于历史最佳 | 停止新改动；`versions/best/` 与当前版本跑同一套用例做双版本重测，单变量定位后再继续 | `references/adversarial-testing.md` §2 |
+| 通过数低于历史最佳 | 回归保护：停止新改动；`versions/best/` 与当前版本跑同一套用例做双版本重测，单变量定位后再继续 | `references/adversarial-testing.md` §2 |
 | 出现新的失败类别或新维度 | 埋坑预判清单增量补充；测试 Agent b 增量补用例并重测 | 同上 §1、§3 |
 | 本轮要翻转已裁定的语义 | 先更新语义裁决表，测试套作为回归哨兵全量通过后才提交 | `references/constraints.md` |
 | 测试 Agent b 与开发结论不一致 | 互相复核（认可才改，不认可给依据）；仍不一致写 `adversarial_review.md`：auto 由主 agent 按语义裁决表自裁并记录，manual 等人工仲裁 | `references/agent-prompts.md` 模板 3/4 |
-| 通过数连续 ≥2 轮停在历史最佳 | 进入停滞期协议，并启动测试 Agent b 做独立测试 | `references/adversarial-testing.md` §4 |
+| 通过数连续 ≥2 轮停在历史最佳 | 进入停滞期协议（确定性探测 → 噪声感知 → 缺口会计 → 交互组合审计 → 账本去重），并启动测试 Agent b 做独立测试 | `references/adversarial-testing.md` §4 |
 | `progress.py check` 返回 `STUCK:X` | auto：继续单变量实验，不暂停；manual：写 `human_assistance.md` 后置 `pending_*` | `references/constraints.md` |
 | 反馈出现超时或内存类失败，或题面规模大 | 测试 Agent b 建指标基线（耗时/内存/规模曲线）并压测；开发优化热路径，不得改变已裁定语义 | `references/adversarial-testing.md` §3.4 |
 | spawn 子 agent 报错 | 报错原文记入 `acceptance_review.md`，再按退化规则执行 | `references/baseline-selection.md` |
@@ -56,7 +56,7 @@ allowed-tools: Bash(python:*) read write edit glob grep
 
 - **信息探针**：用零改动或最小改动的一轮判题换证据。要花掉一轮，仅当反馈可见用例明细、本地无法区分假设、剩余轮次富余时使用。→ `references/adversarial-testing.md` §3.1
 - **对拍**：用 `pair_compare.py` 比对胜者与落选实现（或新旧版本）的输出，差异点作为语义分歧候选。
-- **同题种子交接**：有同题历史结论时并入语义裁决表。→ `references/constraints.md`
+- **同题种子交接**：有同题历史结论时并入语义裁决表。→ `references/constraints.md`、`references/adversarial-testing.md`
 
 ## 角色与分工
 
@@ -212,6 +212,6 @@ print('TIMEOUT')" &
 ## 参考资源
 
 - `references/baseline-selection.md` — 起始基线择优步骤、spawn 约定与退化规则
-- `references/constraints.md` — 严格约束与方法细则（隔离 / 模式 / 单变量 / 状态与冻结 / 种子交接）
-- `references/adversarial-testing.md` — 独立测试 §1、回归保护 §2、逆向出题人思维 §3、信息探针 §3.1、性能压测 §3.4、停滞期协议 §4
+- `references/constraints.md` — 严格约束与方法细则（隔离 / 模式 / 单变量 / 探针 / 停滞期 / 种子交接 / 状态与冻结）
+- `references/adversarial-testing.md` — 独立测试验证 §1、回归保护 §2、逆向出题人思维 §3（信息探针 §3.1、性能压测 §3.4）、停滞期协议 §4、种子交接、人工介入接口
 - `references/agent-prompts.md` — 开发与测试 Agent 人设模板、缺陷复核协议、仲裁请求模板
